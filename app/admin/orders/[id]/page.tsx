@@ -6,6 +6,14 @@ import { ArrowLeft, User, Phone, Mail, MapPin, CreditCard } from "lucide-react"
 import { OrderStatus, PaymentStatus } from "@prisma/client"
 import { updateOrder, deleteOrder } from "@/engine/api/orders"
 import { DeleteOrderForm } from "@/engine/components/orders/DeleteOrderForm"
+import { AdminCreateRefundForm } from "@/engine/components/refunds/AdminCreateRefundForm"
+import {
+  REFUND_STATUS_LABELS,
+  isOrderPaid,
+  itemRefundAmount,
+  maxRefundable,
+  refundableQuantities,
+} from "@/lib/refunds"
 
 function formatLKR(amount: number) {
   return new Intl.NumberFormat("en-LK", {
@@ -51,12 +59,26 @@ export default async function AdminOrderDetailPage({
         },
       },
       payment: true,
+      refunds: { include: { items: true }, orderBy: { createdAt: "desc" } },
     },
   })
 
   if (!order) {
     notFound()
   }
+
+  const refundLeft = refundableQuantities(order)
+  const refundableItems = order.items
+    .filter((i) => (refundLeft.get(i.id) ?? 0) > 0)
+    .map((i) => ({
+      id: i.id,
+      name: i.variant.product.name,
+      maxQuantity: refundLeft.get(i.id) ?? 0,
+      unitRefund: Number(itemRefundAmount(order, i.id, 1)),
+    }))
+  const hasOpenRefund = order.refunds.some((r) => r.status === "REQUESTED" || r.status === "APPROVED")
+  const canIssueRefund =
+    isOrderPaid(order) && !hasOpenRefund && refundableItems.length > 0 && maxRefundable(order).gt(0)
 
   const updateWithId = updateOrder.bind(null, order.id)
   const deleteWithId = deleteOrder.bind(null, order.id)
@@ -361,6 +383,37 @@ export default async function AdminOrderDetailPage({
                 </Link>
               </div>
             </form>
+
+            {/* Refunds */}
+            <div className="space-y-3 rounded-lg border border-border bg-card p-4">
+              <p className="text-xs font-semibold uppercase text-muted-foreground">Refunds</p>
+              {order.refunds.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No refunds on this order.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {order.refunds.map((r) => (
+                    <li key={r.id}>
+                      <Link
+                        href={`/admin/refunds/${r.id}`}
+                        className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm hover:bg-muted"
+                      >
+                        <span className="font-mono text-foreground">{r.refundNumber}</span>
+                        <span className="text-muted-foreground">
+                          {formatLKR(Number(r.approvedAmount ?? r.requestedAmount))} · {REFUND_STATUS_LABELS[r.status]}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {canIssueRefund && (
+                <AdminCreateRefundForm
+                  orderId={order.id}
+                  items={refundableItems}
+                  maxRefundable={Number(maxRefundable(order))}
+                />
+              )}
+            </div>
 
             {/* Delete form */}
             <DeleteOrderForm orderNumber={order.orderNumber} deleteAction={deleteWithId} />

@@ -14,6 +14,9 @@
 --   * stock is only taken on successful payment, so no stock is restored;
 --   * coupon uses taken when the unpaid order was created are released.
 
+-- pg_cron must be enabled before cron.schedule() exists. Safe to re-run.
+create extension if not exists pg_cron;
+
 create or replace function public.cancel_stale_orders(
   stale_after interval default interval '60 minutes'
 )

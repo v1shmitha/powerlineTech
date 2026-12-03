@@ -4,6 +4,8 @@ import { prisma } from "@/engine/lib/prisma";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
+import { OrderStatusTimeline } from "@/engine/components/orders/OrderStatusTimeline";
+import { CustomerRefunds } from "@/engine/components/refunds/CustomerRefunds";
 
 export default async function OrderDetailPage({
   params,
@@ -34,6 +36,7 @@ export default async function OrderDetailPage({
       },
       shippingAddress: true,
       payment: true,
+      refunds: { include: { items: true }, orderBy: { createdAt: "desc" } },
     },
   });
 
@@ -88,22 +91,41 @@ export default async function OrderDetailPage({
         </div>
         <div className="text-right">
           <span
-            className={`inline-block text-xs px-3 py-1 ${
+            className={`inline-block rounded-md text-xs font-medium px-3 py-1 ${
               order.status === "DELIVERED"
                 ? "bg-green-500/10 text-green-400"
-                : order.status === "CANCELLED"
-                  ? "bg-red-500/10 text-red-500"
-                  : order.status === "SHIPPED"
+                : order.status === "CANCELLED" || order.status === "REFUNDED"
+                  ? "bg-red-500/10 text-red-400"
+                  : order.status === "SHIPPED" || order.status === "PROCESSING"
                     ? "bg-blue-500/10 text-blue-400"
-                    : order.status === "PROCESSING"
-                      ? "bg-blue-500/10 text-blue-400"
-                      : "bg-yellow-500/10 text-yellow-400"
+                    : "bg-yellow-500/10 text-yellow-400"
             }`}
           >
-            {order.status}
+            {{
+              PENDING: order.paymentStatus === "FAILED" ? "Payment Failed" : "Awaiting Payment",
+              PROCESSING: "Preparing",
+              SHIPPED: "Shipped",
+              DELIVERED: "Delivered",
+              CANCELLED: "Cancelled",
+              REFUNDED: "Refunded",
+            }[order.status]}
           </span>
         </div>
       </div>
+
+      <OrderStatusTimeline
+        orderId={order.id}
+        status={order.status}
+        paymentStatus={order.paymentStatus}
+        paymentMethod={order.paymentMethod}
+        createdAt={order.createdAt}
+        updatedAt={order.updatedAt}
+        paidAt={order.payment?.notifyReceivedAt ?? null}
+        shippedAt={order.shippedAt}
+        deliveredAt={order.deliveredAt}
+        // Same 50-minute window as resumeOrderPayment in engine/api/checkout.ts
+        canResume={Date.now() - new Date(order.createdAt).getTime() < 50 * 60 * 1000}
+      />
 
       {/* Items */}
       <div className="border border-border divide-y divide-border mb-6">
@@ -237,6 +259,13 @@ export default async function OrderDetailPage({
           <span>{formatLKR(Number(order.total))}</span>
         </div>
       </div>
+
+      <CustomerRefunds
+        orderId={order.id}
+        order={order}
+        refunds={order.refunds}
+        itemNames={Object.fromEntries(order.items.map((i) => [i.id, i.variant.product.name]))}
+      />
     </div>
   );
 }

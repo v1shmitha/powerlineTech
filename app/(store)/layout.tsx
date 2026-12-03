@@ -3,6 +3,8 @@ import { Truck, ShieldCheck, Headphones, CreditCard } from "lucide-react";
 import { StoreProvider } from "@/engine/hooks/StoreProvider";
 import { storeConfig } from "@/engine/lib/config";
 import StorefrontNav from "@/engine/components/layout/StorefrontNav";
+import { getShopMenu } from "@/engine/api/shop-menu";
+import { shopHref } from "@/lib/shop-menu";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -17,14 +19,8 @@ const perks = [
   { icon: Headphones, title: "Expert support", text: "Help choosing your perfect setup" },
 ];
 
-const shopLinks = [
-  { label: "All Products", href: "/products" },
-  { label: "Brand New", href: "/products?condition=Brand+New" },
-  { label: "Used", href: "/products?condition=Used" },
-  { label: "Full PC Deals", href: "/products?category=full-pc-deals" },
-  { label: "Graphic Cards", href: "/products?category=graphic-cards" },
-  { label: "Monitors", href: "/products?category=monitors" },
-];
+// Most categories listed in the footer's Shop column before "View all".
+const FOOTER_CATEGORY_LIMIT = 10;
 
 const helpLinks = [
   { label: "Shipping Info", href: "/shipping-info" },
@@ -40,15 +36,28 @@ const accountLinks = [
   { label: "Cart", href: "/cart" },
 ];
 
-export default function StorefrontLayout({
+export default async function StorefrontLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const menu = await getShopMenu();
+
+  const shopLinks = [
+    { label: "All Products", href: "/products" },
+    ...menu.conditions.map((c) => ({ label: c.label, href: shopHref(c.value) })),
+    ...menu.categories
+      .slice(0, FOOTER_CATEGORY_LIMIT)
+      .map((c) => ({ label: c.name, href: shopHref(undefined, c.slug) })),
+    ...(menu.categories.length > FOOTER_CATEGORY_LIMIT
+      ? [{ label: "View all", href: "/categories" }]
+      : []),
+  ];
+
   return (
     <StoreProvider>
       <div className="min-h-screen flex flex-col bg-background">
-        <StorefrontNav />
+        <StorefrontNav menu={menu} />
         <main className="flex-1">{children}</main>
 
         <footer className="relative mt-20 overflow-hidden border-t border-border bg-card/50">

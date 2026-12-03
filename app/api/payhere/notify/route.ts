@@ -34,11 +34,20 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid hash" }, { status: 400 });
   }
 
-  // Find the pending payment record
-  const payment = await prisma.payment.findUnique({
+  // Find the payment record. A resumed order gets a new PayHere order_id per
+  // attempt (`${orderNumber}-${timestamp}`), so a late notification for an
+  // earlier attempt is matched back to its order by the order number.
+  let payment = await prisma.payment.findUnique({
     where: { payhereOrderId: orderId },
     include: { order: { include: { items: true } } },
   });
+  if (!payment && orderId) {
+    const orderNumber = orderId.replace(/-\d+$/, "");
+    payment = await prisma.payment.findFirst({
+      where: { order: { orderNumber } },
+      include: { order: { include: { items: true } } },
+    });
+  }
 
   if (!payment) {
     console.error("Payment record not found for order:", orderId);
@@ -46,6 +55,19 @@ export async function POST(req: NextRequest) {
   }
 
   const statusCodeNum = parseInt(statusCode, 10);
+
+  // Idempotency: PayHere can send the same notification more than once, and
+  // a resumed order can in theory be paid twice. Once an order is paid, never
+  // re-apply stock, emails or a later failure status.
+  if (payment.status === "COMPLETED") {
+    if (statusCodeNum === 2 && payherePaymentId && payherePaymentId !== payment.payherePaymentId) {
+      console.error(
+        `PayHere notify: order ${payment.order.orderNumber} was already paid (${payment.payherePaymentId}); ` +
+          `received another successful payment ${payherePaymentId}. Refund the duplicate in the PayHere portal.`
+      );
+    }
+    return NextResponse.json({ status: "ok" });
+  }
 
   // Defense in depth: /api/payhere/hash only ever signs the amount stored on
   // the Payment row, so this should always match — but if it somehow doesn't,

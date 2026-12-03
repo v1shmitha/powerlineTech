@@ -1,5 +1,6 @@
 import { createCategory } from "@/engine/api/categories"
 import { AdminBackLink } from "@/engine/components/layout/AdminBackLink"
+import { CategoryIconPicker } from "@/engine/components/category/CategoryIconPicker"
 
 export default function NewCategoryPage() {
   return (
@@ -44,6 +45,8 @@ export default function NewCategoryPage() {
             className="w-full rounded-md border px-3 py-2 text-sm"
           />
         </div>
+
+        <CategoryIconPicker />
 
         <label className="flex items-center gap-2 text-sm font-medium">
           <input type="checkbox" name="isActive" defaultChecked />

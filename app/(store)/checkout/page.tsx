@@ -8,7 +8,7 @@ export default async function CheckoutPage() {
   const supabase = await createClient()
   const { data } = await supabase.auth.getUser()
 
-  if (!data.user) redirect("/login")
+  if (!data.user) redirect("/login?next=/checkout")
 
   const [customer, addresses] = await Promise.all([
     prisma.customer.findUnique({

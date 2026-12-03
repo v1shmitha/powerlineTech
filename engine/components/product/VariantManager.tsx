@@ -21,6 +21,41 @@ type Variant = {
 // Colour for electronics or Size / Colour for clothing.
 const ATTRIBUTE_KEYS = storeConfig.variantAttributes;
 const HAS_COLOUR = ATTRIBUTE_KEYS.includes("colour");
+const CONDITIONS = storeConfig.conditions;
+
+/**
+ * Condition is a fixed list from the store config (validated on the server
+ * too). A stored value that isn't in the list is shown but can't be
+ * re-submitted, so saving forces a valid choice.
+ */
+function ConditionSelect({
+  defaultValue,
+  className,
+}: {
+  defaultValue?: string;
+  className: string;
+}) {
+  const known = CONDITIONS.some((c) => c.value === defaultValue);
+  return (
+    <select
+      name="attr_condition"
+      required
+      defaultValue={known ? defaultValue : defaultValue ? "" : CONDITIONS[0].value}
+      className={className}
+    >
+      {defaultValue && !known && (
+        <option value="" disabled>
+          {defaultValue} (not allowed)
+        </option>
+      )}
+      {CONDITIONS.map((c) => (
+        <option key={c.value} value={c.value}>
+          {c.label}
+        </option>
+      ))}
+    </select>
+  );
+}
 
 function formatPrice(amount: number) {
   return new Intl.NumberFormat(storeConfig.locale, {
@@ -76,10 +111,14 @@ export function VariantManager({
               <label className="text-xs font-medium">
                 {attributeLabel(key)}
               </label>
-              <input
-                name={`attr_${key}`}
-                className="w-full rounded-md border px-3 py-2 text-sm"
-              />
+              {key === "condition" ? (
+                <ConditionSelect className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+              ) : (
+                <input
+                  name={`attr_${key}`}
+                  className="w-full rounded-md border px-3 py-2 text-sm"
+                />
+              )}
             </div>
           ))}
           {HAS_COLOUR && (
@@ -128,7 +167,7 @@ export function VariantManager({
             />
           </div>
           <p className="col-span-2 text-xs text-muted-foreground">
-            Leave attributes that don&apos;t apply to this product blank.
+            Condition is required. Leave other attributes that don&apos;t apply to this product blank.
           </p>
           {error && (
             <p className="col-span-2 text-sm text-red-400">{error}</p>
@@ -215,11 +254,18 @@ function VariantRow({
             </EditField>
             {ATTRIBUTE_KEYS.map((key) => (
               <EditField key={key} label={attributeLabel(key)}>
-                <input
-                  name={`attr_${key}`}
-                  defaultValue={attrs[key] ?? ""}
-                  className="w-28 rounded-md border px-2 py-1 text-sm"
-                />
+                {key === "condition" ? (
+                  <ConditionSelect
+                    defaultValue={attrs.condition}
+                    className="w-28 rounded-md border bg-background px-2 py-1 text-sm"
+                  />
+                ) : (
+                  <input
+                    name={`attr_${key}`}
+                    defaultValue={attrs[key] ?? ""}
+                    className="w-28 rounded-md border px-2 py-1 text-sm"
+                  />
+                )}
               </EditField>
             ))}
             {HAS_COLOUR && (

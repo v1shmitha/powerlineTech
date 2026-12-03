@@ -104,6 +104,11 @@ export default async function EditProductPage({
               defaultValue={Number(product.basePrice)}
               className="w-full rounded-md border px-3 py-2 text-sm"
             />
+            {product.variants.some((v) => v.isActive) && (
+              <p className="text-xs text-muted-foreground">
+                Set automatically to the lowest variant price. Change variant prices below.
+              </p>
+            )}
           </div>
         </div>
 

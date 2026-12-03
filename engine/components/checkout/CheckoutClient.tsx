@@ -217,10 +217,24 @@ export default function CheckoutClient({
           orderId: result.payhereOrderId,
         }),
       });
-      const hashData = await hashRes.json();
+      const hashData = await hashRes.json().catch(() => null);
 
-      if (hashData.error) {
-        setError(hashData.error);
+      if (!hashRes.ok || !hashData || hashData.error) {
+        setError(
+          hashData?.error ??
+            `Could not start the payment (server error ${hashRes.status}). Please try again.`,
+        );
+        setLoading(false);
+        return;
+      }
+
+      // The PayHere SDK comes from payhere.lk via a <script> tag; ad blockers
+      // and flaky connections can stop it loading.
+      // @ts-ignore
+      if (typeof payhere === "undefined") {
+        setError(
+          "The PayHere payment window didn't load. Refresh the page, and if you use an ad blocker, turn it off for this site.",
+        );
         setLoading(false);
         return;
       }
@@ -266,7 +280,18 @@ export default function CheckoutClient({
         setLoading(false);
       };
     } catch (err) {
-      setError("Something went wrong. Please try again.");
+      console.error("Checkout failed:", err);
+      const detail = err instanceof Error ? err.message : String(err);
+      // A page left open across a redeploy / dev-server restart can't reach
+      // its server actions any more; a refresh fixes it.
+      const stale = /server action|unexpected response/i.test(detail);
+      setError(
+        stale
+          ? "This page is out of date. Please refresh and try again."
+          : process.env.NODE_ENV !== "production"
+            ? `Something went wrong: ${detail}`
+            : "Something went wrong. Please try again.",
+      );
       setLoading(false);
     }
   }

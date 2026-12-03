@@ -11,6 +11,7 @@ import {
   Tag,
   Users,
   Settings,
+  RotateCcw,
 } from "lucide-react"
 import { useStore } from "@/engine/hooks/useStore"
 import { AdminSignOutButton } from "@/engine/components/layout/AdminSignOutButton"
@@ -21,6 +22,7 @@ const navItems = [
   { label: "Categories", href: "/admin/categories", icon: FolderTree },
   { label: "Collections", href: "/admin/collections", icon: Bookmark },
   { label: "Orders", href: "/admin/orders", icon: Receipt },
+  { label: "Refunds", href: "/admin/refunds", icon: RotateCcw },
   { label: "Coupons", href: "/admin/coupons", icon: Tag },
   { label: "Customers", href: "/admin/customers", icon: Users },
   { label: "Settings", href: "/admin/settings", icon: Settings },

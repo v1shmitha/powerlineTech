@@ -106,14 +106,6 @@ export default async function ProductDetailPage({
   const primaryImage =
     product.images.find((i) => i.isPrimary) ?? product.images[0];
 
-  function formatPrice(amount: number) {
-    return new Intl.NumberFormat(storeConfig.locale, {
-      style: "currency",
-      currency: storeConfig.currency,
-      minimumFractionDigits: 0,
-    }).format(amount);
-  }
-
   const serializedVariants = product.variants.map((v) => ({
     ...v,
     price: Number(v.price),
@@ -285,29 +277,26 @@ export default async function ProductDetailPage({
               />
             </div>
           </div>
-          <p className="mt-3 text-lg text-foreground">
-            {formatPrice(product.basePrice.toNumber())}
-          </p>
-
-          {product.description && (
-            <p className="mt-5 text-sm text-muted-foreground leading-relaxed">
-              {product.description}
-            </p>
-          )}
-
-          <div className="mt-8">
-            <AddToCartButton
-              product={{
-                id: product.id,
-                name: product.name,
-                slug: product.slug,
-                basePrice: Number(product.basePrice),
-                image: primaryImage?.url ?? null,
-              }}
-              variants={serializedVariants}
-              attributeOptions={attributeOptions}
-            />
-          </div>
+          {/* Renders the price (following the selected variant), then the
+              description passed as children, then the pickers + add-to-cart. */}
+          <AddToCartButton
+            product={{
+              id: product.id,
+              name: product.name,
+              slug: product.slug,
+              basePrice: Number(product.basePrice),
+              image: primaryImage?.url ?? null,
+            }}
+            variants={serializedVariants}
+            attributeOptions={attributeOptions}
+            priceFormat={{ locale: storeConfig.locale, currency: storeConfig.currency }}
+          >
+            {product.description && (
+              <p className="mt-5 text-sm text-muted-foreground leading-relaxed">
+                {product.description}
+              </p>
+            )}
+          </AddToCartButton>
 
           {/* Extra fields from metadata, as declared by the store config */}
           {extraFields.length > 0 && (

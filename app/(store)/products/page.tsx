@@ -6,7 +6,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { absoluteUrl, SITE_NAME } from "@/engine/lib/seo";
 import { storeConfig } from "@/engine/lib/config";
-import { SHOP_CONDITIONS, shopHref } from "@/lib/shop-menu";
+import { shopHref } from "@/lib/shop-menu";
+import { getShopConditions } from "@/engine/api/shop-menu";
 import {
   attributeLabel,
   getVariantAttributes,
@@ -178,7 +179,7 @@ export default async function ProductsPage({
 
       {/* Condition switch */}
       <div className="mb-10 inline-flex rounded-lg border border-border bg-card p-1">
-        {[{ label: "All", value: undefined as string | undefined }, ...SHOP_CONDITIONS.map((c) => ({ label: c.label, value: c.value as string | undefined }))].map((opt) => {
+        {[{ label: "All", value: undefined as string | undefined }, ...getShopConditions().map((c) => ({ label: c.label, value: c.value as string | undefined }))].map((opt) => {
           const active = condition === opt.value
           return (
             <Link

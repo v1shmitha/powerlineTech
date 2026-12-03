@@ -10,6 +10,10 @@ export default function LoginPage() {
   async function handleSubmit(formData: FormData) {
     setLoading(true)
     setError(null)
+    // Carry ?next= (e.g. /checkout) through to the sign-in action so the
+    // shopper lands back where they were going.
+    const next = new URLSearchParams(window.location.search).get("next")
+    if (next) formData.set("next", next)
     const result = await signIn(formData)
     setLoading(false)
     if (result?.error) {

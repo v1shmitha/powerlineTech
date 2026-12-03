@@ -67,8 +67,16 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" className={`dark ${plexSans.variable} ${plexMono.variable}`}>
-      <body className="min-h-screen bg-background text-foreground antialiased">
+    <html
+      lang="en"
+      className={`dark ${plexSans.variable} ${plexMono.variable}`}
+      data-scroll-behavior="smooth"
+    >
+      {/* suppressHydrationWarning: some browser extensions add inline styles to <body> before React loads */}
+      <body
+        className="min-h-screen bg-background text-foreground antialiased"
+        suppressHydrationWarning
+      >
         <StoreProvider>{children}</StoreProvider>
         <Toaster position="top-center" richColors theme="dark" />
       </body>

@@ -23,6 +23,21 @@ export const storeConfig = {
     colour: "Colour",
   } as Record<string, string>,
 
+  // Fixed, ordered list of product conditions. `value` is what is stored in
+  // ProductVariant.attributes.condition and used in ?condition= links; the
+  // admin variant editor and the server only accept these values. `icon` is a
+  // name from lib/category-icons.ts.
+  conditions: [
+    { value: "Brand New", label: "Brand New", description: "Sealed, unused stock with full warranty", icon: "PackageCheck" },
+    { value: "Used", label: "Used", description: "Tested, pre-owned gear at lower prices", icon: "Recycle" },
+  ],
+
+  // Refunds: customers can request a refund this many days after delivery.
+  // Keep the returns policy page (app/(store)/returns-policy) in line with it.
+  refunds: {
+    windowDays: 7,
+  },
+
   paymentMethods: ["CARD", "CASH_ON_DELIVERY", "KOKO"] as readonly PaymentMethodOption[],
 
   productFields: {

@@ -35,6 +35,13 @@ export async function signUp(formData: FormData) {
   redirect("/account");
 }
 
+/** Only allow redirects to paths on this site (blocks "//evil.com" etc.). */
+function safeNextPath(value: FormDataEntryValue | null): string | null {
+  if (typeof value !== "string") return null;
+  if (!value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return null;
+  return value;
+}
+
 export async function signIn(formData: FormData) {
   const email = formData.get("email") as string;
   const password = formData.get("password") as string;
@@ -63,7 +70,8 @@ export async function signIn(formData: FormData) {
     redirect("/admin/dashboard");
   }
 
-  redirect("/account");
+  // e.g. Buy Now → /checkout → login → back to /checkout
+  redirect(safeNextPath(formData.get("next")) ?? "/account");
 }
 
 export async function signOut() {

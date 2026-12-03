@@ -7,6 +7,7 @@ import { sendOrderConfirmationEmail, sendAdminNewOrderEmail } from "@/engine/lib
 import { validateCoupon } from "@/engine/api/coupons"
 import { storeConfig } from "@/engine/lib/config"
 import { formatVariantLabel, getVariantColour } from "@/lib/variants"
+import { generatePayHereHash, formatAmount } from "@/engine/lib/payhere"
 
 const Decimal = Prisma.Decimal
 type Decimal = Prisma.Decimal
@@ -274,6 +275,110 @@ export async function createCheckoutOrder(input: CheckoutInput) {
     if (err instanceof CheckoutError) return fail(err.message)
     console.error("Checkout order creation failed:", err)
     return fail("Failed to create order")
+  }
+}
+
+// Must stay below the stale-order cleanup's 60 minutes
+// (app/api/cron/cancel-stale-orders + supabase/cron), so an order can't be
+// auto-cancelled while the customer is part-way through paying for it.
+const RESUME_WINDOW_MINUTES = 50
+
+/**
+ * "Complete Payment" on an order that is still awaiting payment: reopens
+ * PayHere for the SAME order (same total, coupon and address) instead of
+ * building a new order from the cart.
+ *
+ * Each attempt gets a fresh PayHere order_id (`${orderNumber}-${timestamp}`)
+ * because PayHere expects a new order_id per checkout attempt; the notify
+ * route maps late notifications for earlier attempts back to this order.
+ */
+export async function resumeOrderPayment(orderId: string) {
+  const fail = (error: string) => ({ error, payment: null })
+
+  try {
+    const supabase = await createClient()
+    const { data } = await supabase.auth.getUser()
+    if (!data.user) return fail("Your session has expired. Please sign in again.")
+
+    const order = await prisma.order.findFirst({
+      where: { id: orderId, customerId: data.user.id },
+      include: {
+        payment: true,
+        customer: true,
+        shippingAddress: true,
+        items: { include: { variant: { include: { product: true } } } },
+      },
+    })
+
+    if (!order || !order.payment) return fail("Order not found.")
+
+    if (
+      order.status !== "PENDING" ||
+      (order.paymentStatus !== "PENDING" && order.paymentStatus !== "FAILED")
+    ) {
+      return fail("This order can no longer be paid. Please refresh the page.")
+    }
+
+    const ageMinutes = (Date.now() - order.createdAt.getTime()) / 60000
+    if (ageMinutes > RESUME_WINDOW_MINUTES) {
+      return fail("This order has expired. Please cancel it and place a new order.")
+    }
+
+    // Stock is only taken when PayHere confirms, so re-check it now.
+    for (const item of order.items) {
+      const { variant } = item
+      if (!variant.isActive || !variant.product.isActive || variant.stock < item.quantity) {
+        return fail(
+          `${variant.product.name} is no longer available in that quantity. Please cancel this order and place a new one.`
+        )
+      }
+    }
+
+    const payhereOrderId = `${order.orderNumber}-${Date.now()}`
+
+    await prisma.$transaction([
+      prisma.payment.update({
+        where: { id: order.payment.id },
+        data: { payhereOrderId, status: "PENDING", statusCode: null, statusMessage: null },
+      }),
+      prisma.order.update({
+        where: { id: order.id },
+        data: { paymentStatus: "PENDING" },
+      }),
+    ])
+
+    const merchantId = process.env.PAYHERE_MERCHANT_ID!
+    const amount = formatAmount(Number(order.payment.amount))
+    const currency = order.payment.currency
+    const hash = generatePayHereHash({
+      merchantId,
+      orderId: payhereOrderId,
+      amount,
+      currency,
+      merchantSecret: process.env.PAYHERE_MERCHANT_SECRET!,
+    })
+
+    return {
+      error: null,
+      payment: {
+        sandbox: process.env.PAYHERE_SANDBOX === "true",
+        merchantId,
+        payhereOrderId,
+        amount,
+        currency,
+        hash,
+        items: order.items.map((i) => i.variant.product.name).join(", "),
+        firstName: order.customer.firstName,
+        lastName: order.customer.lastName,
+        email: order.customer.email,
+        phone: order.shippingAddress.phone,
+        address: order.shippingAddress.addressLine1,
+        city: order.shippingAddress.city,
+      },
+    }
+  } catch (err) {
+    console.error("Resume payment failed:", err)
+    return fail("Could not restart the payment. Please try again.")
   }
 }
 

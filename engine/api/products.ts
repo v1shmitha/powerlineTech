@@ -59,6 +59,27 @@ function parseProductForm(formData: FormData, existingMetadata: unknown = {}) {
   }
 }
 
+/**
+ * Product cards, search, wishlist and price sorting read Product.basePrice,
+ * while customers pay the variant price. Keep basePrice equal to the lowest
+ * active variant price so they always agree. Products without active
+ * variants keep the basePrice typed in the product form.
+ */
+async function syncBasePrice(productId: string) {
+  const { _min } = await prisma.productVariant.aggregate({
+    where: { productId, isActive: true },
+    _min: { price: true },
+  })
+  if (_min.price !== null) {
+    await prisma.product.update({ where: { id: productId }, data: { basePrice: _min.price } })
+  }
+}
+
+/** Prices show up on most storefront pages (some are statically cached). */
+function revalidateStorefront() {
+  revalidatePath("/", "layout")
+}
+
 export async function createProduct(formData: FormData) {
   await requireAdmin()
 
@@ -81,7 +102,9 @@ export async function updateProduct(productId: string, formData: FormData) {
     where: { id: productId },
     data: parseProductForm(formData, existing.metadata),
   })
+  await syncBasePrice(productId)
 
+  revalidateStorefront()
   revalidatePath("/admin/products")
   redirect("/admin/products")
 }
@@ -90,6 +113,7 @@ export async function deleteProduct(productId: string) {
   await requireAdmin()
 
   await prisma.product.delete({ where: { id: productId } })
+  revalidateStorefront()
   revalidatePath("/admin/products")
   redirect("/admin/products")
 }
@@ -133,6 +157,15 @@ function parseVariantForm(formData: FormData, existingAttributes: unknown = {}) 
     return { error: "Fill in at least one variant attribute." } as const
   }
 
+  // Condition is required and limited to the configured list (exact match).
+  if (storeConfig.variantAttributes.includes("condition")) {
+    const allowed: string[] = storeConfig.conditions.map((c) => c.value)
+    if (!attributes.condition) return { error: "Choose a condition." } as const
+    if (!allowed.includes(attributes.condition)) {
+      return { error: `Condition must be one of: ${allowed.join(", ")}.` } as const
+    }
+  }
+
   return {
     error: null,
     data: {
@@ -168,7 +201,9 @@ export async function createVariant(
   } catch (err) {
     return { error: variantErrorMessage(err) }
   }
+  await syncBasePrice(productId)
 
+  revalidateStorefront()
   revalidatePath(`/admin/products/${productId}`)
   return { error: null }
 }
@@ -197,7 +232,9 @@ export async function updateVariant(
   } catch (err) {
     return { error: variantErrorMessage(err) }
   }
+  await syncBasePrice(productId)
 
+  revalidateStorefront()
   revalidatePath(`/admin/products/${productId}`)
   return { error: null }
 }
@@ -205,5 +242,7 @@ export async function updateVariant(
 export async function deleteVariant(variantId: string, productId: string) {
   if (!(await isAdmin())) return
   await prisma.productVariant.deleteMany({ where: { id: variantId, productId } })
+  await syncBasePrice(productId)
+  revalidateStorefront()
   revalidatePath(`/admin/products/${productId}`)
 }

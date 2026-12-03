@@ -1,7 +1,8 @@
 "use client"
 
 import { useState, useMemo } from "react"
-import { Minus, Plus } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { Minus, Plus, Zap } from "lucide-react"
 import { useCart } from "@/engine/hooks/useCart"
 import {
   formatVariantLabel,
@@ -32,16 +33,27 @@ export type AttributeOption = {
   values: string[]
 }
 
+/**
+ * Price, the content passed as children (the description), and the variant
+ * pickers + add-to-cart. The price lives here so it follows the selected
+ * variant, which is what the cart charges.
+ */
 export default function AddToCartButton({
   product,
   variants,
   attributeOptions,
+  priceFormat,
+  children,
 }: {
   product: Product
   variants: Variant[]
   attributeOptions: AttributeOption[]
+  priceFormat: { locale: string; currency: string }
+  children?: React.ReactNode
 }) {
-  const { addItem } = useCart()
+  const { items, addItem, updateQuantity } = useCart()
+  const router = useRouter()
+  const [buying, setBuying] = useState(false)
   const keys = attributeOptions.map((o) => o.key)
 
   const parsedVariants = useMemo(
@@ -98,6 +110,39 @@ export default function AddToCartButton({
   const maxQuantity = Math.max(selectedVariant?.stock ?? 1, 1)
   const quantity = Math.min(Math.max(requestedQuantity, 1), maxQuantity)
 
+  function cartItemFor(variant: NonNullable<typeof selectedVariant>) {
+    return {
+      variantId: variant.id,
+      productId: product.id,
+      productName: product.name,
+      sku: variant.sku,
+      // The cart's item shape is fixed (size + colour); `size` carries every
+      // non-colour attribute, e.g. "512GB / 16GB".
+      size: formatVariantLabel(variant.attributes),
+      colour: getVariantColour(variant.attributes),
+      price: variant.price,
+      quantity,
+      imageUrl: product.image,
+    }
+  }
+
+  /**
+   * Buy Now: make sure the cart holds this variant at the chosen quantity
+   * (set, not added, so pressing it twice doesn't double up), keep anything
+   * else already in the cart, and go straight to checkout.
+   */
+  function handleBuyNow() {
+    if (!selectedVariant || outOfStock) return
+    setBuying(true)
+    const inCart = items.some((i) => i.variantId === selectedVariant.id)
+    if (inCart) {
+      updateQuantity(selectedVariant.id, quantity)
+    } else {
+      addItem(cartItemFor(selectedVariant))
+    }
+    router.push("/checkout")
+  }
+
   function handleAddToCart() {
     if (!selectedVariant || outOfStock) return
 
@@ -120,7 +165,24 @@ export default function AddToCartButton({
     setTimeout(() => setAdded(false), 2000)
   }
 
+  // Selected variant's price; with no exact match, the lowest variant price;
+  // products without variants fall back to basePrice.
+  const displayPrice =
+    selectedVariant?.price ??
+    (parsedVariants.length > 0 ? Math.min(...parsedVariants.map((v) => v.price)) : product.basePrice)
+  const priceText = new Intl.NumberFormat(priceFormat.locale, {
+    style: "currency",
+    currency: priceFormat.currency,
+    minimumFractionDigits: 0,
+  }).format(displayPrice)
+
   return (
+    <>
+    <p className="mt-3 text-lg text-foreground">{priceText}</p>
+
+    {children}
+
+    <div className="mt-8">
     <div className="space-y-5">
       {attributeOptions.map((option) =>
         isColourAttribute(option.key) ? (
@@ -227,7 +289,21 @@ export default function AddToCartButton({
         </div>
       )}
 
-      {/* Add to cart */}
+      {/* Buy now / Add to cart */}
+      <div className="flex flex-col gap-3 sm:flex-row">
+      <button
+        type="button"
+        onClick={handleBuyNow}
+        disabled={outOfStock || !selectedVariant || buying}
+        className={`shine flex w-full items-center justify-center gap-2 rounded-lg py-3.5 text-sm font-semibold transition-all ${
+          outOfStock || !selectedVariant
+            ? "hidden"
+            : "glow-primary bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-70"
+        }`}
+      >
+        <Zap className="h-4 w-4" />
+        {buying ? "Going to checkout…" : "Buy Now"}
+      </button>
       <button
         type="button"
         onClick={handleAddToCart}
@@ -237,11 +313,14 @@ export default function AddToCartButton({
             ? "bg-emerald-600 text-primary-foreground cursor-default"
             : outOfStock || !selectedVariant
             ? "bg-muted text-muted-foreground cursor-not-allowed"
-            : "glow-primary bg-primary text-primary-foreground hover:bg-primary/90"
+            : "border border-border bg-card text-foreground hover:border-primary hover:text-primary"
         }`}
       >
         {added ? "Added to Cart" : outOfStock ? "Out of Stock" : "Add to Cart"}
       </button>
+      </div>
     </div>
+    </div>
+    </>
   )
 }

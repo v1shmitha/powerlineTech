@@ -3,6 +3,7 @@ import { updateCategory, deleteCategory } from "@/engine/api/categories"
 import { DeleteCategoryForm } from "@/engine/components/category/DeleteCategoryForm"
 import { notFound } from "next/navigation"
 import { AdminBackLink } from "@/engine/components/layout/AdminBackLink"
+import { CategoryIconPicker } from "@/engine/components/category/CategoryIconPicker"
 
 export default async function EditCategoryPage({
   params,
@@ -67,6 +68,8 @@ export default async function EditCategoryPage({
             className="w-full rounded-md border px-3 py-2 text-sm"
           />
         </div>
+
+        <CategoryIconPicker defaultValue={category.icon} />
 
         <label className="flex items-center gap-2 text-sm font-medium">
           <input

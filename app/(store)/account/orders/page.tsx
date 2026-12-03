@@ -1,10 +1,10 @@
 import { createClient } from "@/engine/lib/supabase/server";
-import { formatVariantLabel, getVariantColour } from "@/lib/variants";
 import { prisma } from "@/engine/lib/prisma";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ResumeOrderButton } from "@/engine/components/account/ResumeOrderButton";
 import { CancelOrderButton } from "@/engine/components/account/CancelOrderButton";
+import { ConfirmDeliveredButton } from "@/engine/components/account/ConfirmDeliveredButton";
 
 export default async function OrdersPage() {
   const supabase = await createClient();
@@ -83,6 +83,13 @@ export default async function OrdersPage() {
 
             const isFailed = order.paymentStatus === "FAILED";
 
+            // Matches RESUME_WINDOW_MINUTES in engine/api/checkout.ts; older
+            // unpaid orders are cancelled by the stale-order cleanup.
+            const canResume =
+              (isPending || isFailed) &&
+              order.status === "PENDING" &&
+              Date.now() - new Date(order.createdAt).getTime() < 50 * 60 * 1000;
+
             return (
               <div
                 key={order.id}
@@ -125,10 +132,16 @@ export default async function OrdersPage() {
                         {order.status === "CANCELLED"
                           ? "Cancelled"
                           : order.status === "PROCESSING"
-                            ? "Processing"
-                            : isPending
-                              ? "Awaiting Payment"
-                              : order.status}
+                            ? "Preparing"
+                            : order.status === "SHIPPED"
+                              ? "Shipped"
+                              : order.status === "DELIVERED"
+                                ? "Delivered"
+                                : isPending
+                                  ? "Awaiting Payment"
+                                  : order.status === "REFUNDED"
+                                    ? "Refunded"
+                                    : order.status}
                       </span>
                     </div>
                   </div>
@@ -147,29 +160,25 @@ export default async function OrdersPage() {
                       </Link>
                     ) : isPending || isFailed ? (
                       <div className="flex flex-col items-end gap-2">
-                        <ResumeOrderButton
-                          items={order.items.map((item) => ({
-                            variantId: item.variantId,
-                            productId: item.variant.product.id,
-                            productName: item.variant.product.name,
-                            sku: item.variant.sku,
-                            size: formatVariantLabel(item.variant.attributes),
-                            colour: getVariantColour(item.variant.attributes),
-                            price: Number(item.unitPrice),
-                            quantity: item.quantity,
-                            imageUrl:
-                              item.variant.product.images[0]?.url ?? null,
-                          }))}
-                        />
+                        {canResume ? (
+                          <ResumeOrderButton orderId={order.id} />
+                        ) : (
+                          <p className="text-xs text-muted-foreground">Payment window expired</p>
+                        )}
                         <CancelOrderButton orderId={order.id} />
                       </div>
                     ) : (
-                      <Link
-                        href={`/account/orders/${order.id}`}
-                        className="text-sm text-muted-foreground hover:text-foreground border-b border-muted-foreground"
-                      >
-                        View Details
-                      </Link>
+                      <div className="flex flex-col items-end gap-2">
+                        {order.status === "SHIPPED" && (
+                          <ConfirmDeliveredButton orderId={order.id} size="sm" />
+                        )}
+                        <Link
+                          href={`/account/orders/${order.id}`}
+                          className="text-sm text-muted-foreground hover:text-foreground border-b border-muted-foreground"
+                        >
+                          {order.status === "SHIPPED" ? "Track Order" : "View Details"}
+                        </Link>
+                      </div>
                     )}
                   </div>
                 </div>

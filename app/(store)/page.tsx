@@ -15,10 +15,10 @@ import {
   Flame,
   Star,
   Zap,
-  Recycle,
-  PackageCheck,
 } from "lucide-react"
-import { SHOP_CATEGORIES, SHOP_CONDITIONS, shopHref } from "@/lib/shop-menu"
+import { shopHref } from "@/lib/shop-menu"
+import { getShopMenu } from "@/engine/api/shop-menu"
+import { CategoryIcon } from "@/engine/components/category/CategoryIcon"
 
 // Title/description/OG fall through from the root layout; only the canonical is
 // set here so `?code=` auth redirects don't create duplicate homepage URLs.
@@ -75,7 +75,8 @@ export default async function HomePage({
     redirect(`/auth/callback?code=${code}&next=/reset-password`)
   }
 
-  const [featuredProducts, collections] = await Promise.all([
+  const [menu, featuredProducts, collections] = await Promise.all([
+    getShopMenu(),
     prisma.product.findMany({
       where: { isFeatured: true, isActive: true },
       include: {
@@ -222,9 +223,7 @@ export default async function HomePage({
       <section className="mx-auto max-w-7xl px-6 pt-16">
         <SectionHeader eyebrow="Browse" title="Shop by" highlight="condition" href="/products" linkLabel="All products" />
         <div className="grid gap-5 lg:grid-cols-2">
-          {SHOP_CONDITIONS.map((condition) => {
-            const isNew = condition.value === "Brand New"
-            const BadgeIcon = isNew ? PackageCheck : Recycle
+          {menu.conditions.map((condition) => {
             return (
               <div
                 key={condition.value}
@@ -233,11 +232,11 @@ export default async function HomePage({
                 <div className="mb-5 flex items-start justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-muted text-primary ring-1 ring-border">
-                      <BadgeIcon className="h-5 w-5" />
+                      <CategoryIcon icon={condition.icon} className="h-5 w-5" />
                     </span>
                     <div>
                       <h3 className="text-xl font-bold text-foreground">{condition.label}</h3>
-                      <p className="text-sm text-muted-foreground">{condition.blurb}</p>
+                      <p className="text-sm text-muted-foreground">{condition.description}</p>
                     </div>
                   </div>
                   <Link
@@ -249,13 +248,13 @@ export default async function HomePage({
                   </Link>
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {SHOP_CATEGORIES.map(({ name, slug, icon: Icon }) => (
+                  {menu.categories.map(({ name, slug, icon }) => (
                     <Link
                       key={slug}
                       href={shopHref(condition.value, slug)}
                       className="card-hover group flex flex-col items-center gap-2 rounded-lg border border-border bg-background/40 px-2 py-4 text-center"
                     >
-                      <Icon className="h-6 w-6 text-muted-foreground transition-colors group-hover:text-primary" strokeWidth={1.75} />
+                      <CategoryIcon icon={icon} className="h-6 w-6 text-muted-foreground transition-colors group-hover:text-primary" strokeWidth={1.75} />
                       <span className="text-xs font-medium text-foreground sm:text-sm">{name}</span>
                     </Link>
                   ))}

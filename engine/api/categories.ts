@@ -2,7 +2,9 @@
 
 import { prisma } from "@/engine/lib/prisma"
 import { requireAdmin } from "@/lib/admin-auth"
-import { revalidatePath } from "next/cache"
+import { revalidatePath, updateTag } from "next/cache"
+import { isCategoryIconName } from "@/lib/category-icons"
+import { SHOP_MENU_TAG } from "@/engine/api/shop-menu"
 import { redirect } from "next/navigation"
 
 function slugify(text: string) {
@@ -11,6 +13,12 @@ function slugify(text: string) {
     .trim()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)+/g, "")
+}
+
+/** Only icons from the registry are stored; anything else becomes null. */
+function parseIcon(formData: FormData) {
+  const icon = String(formData.get("icon") ?? "").trim()
+  return isCategoryIconName(icon) ? icon : null
 }
 
 export async function createCategory(formData: FormData) {
@@ -28,9 +36,11 @@ export async function createCategory(formData: FormData) {
       description: description || undefined,
       sortOrder: parseInt(sortOrder, 10) || 0,
       isActive,
+      icon: parseIcon(formData),
     },
   })
 
+  updateTag(SHOP_MENU_TAG)
   revalidatePath("/admin/categories")
   redirect("/admin/categories")
 }
@@ -51,9 +61,11 @@ export async function updateCategory(categoryId: string, formData: FormData) {
       description: description || undefined,
       sortOrder: parseInt(sortOrder, 10) || 0,
       isActive,
+      icon: parseIcon(formData),
     },
   })
 
+  updateTag(SHOP_MENU_TAG)
   revalidatePath("/admin/categories")
   redirect("/admin/categories")
 }
@@ -62,6 +74,7 @@ export async function deleteCategory(categoryId: string) {
   await requireAdmin()
 
   await prisma.category.delete({ where: { id: categoryId } })
+  updateTag(SHOP_MENU_TAG)
   revalidatePath("/admin/categories")
   redirect("/admin/categories")
 }

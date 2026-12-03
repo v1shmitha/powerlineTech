@@ -3,12 +3,15 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { ShoppingCart, Search, Heart, User, Menu, X, Zap, Flame, ChevronDown, LayoutGrid } from "lucide-react"
-import { SHOP_CATEGORIES, SHOP_CONDITIONS, shopHref } from "@/lib/shop-menu"
+import { shopHref } from "@/lib/shop-menu"
+import { CategoryIcon } from "@/engine/components/category/CategoryIcon"
+import type { ShopMenu } from "@/engine/api/shop-menu"
 import { useStore } from "@/engine/hooks/useStore"
 import { useCart } from "@/engine/hooks/useCart"
 import { useState } from "react"
 
-export default function StorefrontNav() {
+export default function StorefrontNav({ menu }: { menu: ShopMenu }) {
+  const { conditions, categories } = menu
   const { name } = useStore()
   const { items } = useCart()
   const pathname = usePathname()
@@ -99,7 +102,7 @@ export default function StorefrontNav() {
               All products
             </Link>
 
-            {SHOP_CONDITIONS.map((condition) => (
+            {conditions.map((condition) => (
               <div key={condition.value} className="group relative">
                 <Link
                   href={shopHref(condition.value)}
@@ -115,7 +118,7 @@ export default function StorefrontNav() {
                     <div className="mb-3 flex items-baseline justify-between border-b border-border pb-3">
                       <div>
                         <p className="text-sm font-semibold text-foreground">{condition.label}</p>
-                        <p className="text-xs text-muted-foreground">{condition.blurb}</p>
+                        <p className="text-xs text-muted-foreground">{condition.description}</p>
                       </div>
                       <Link
                         href={shopHref(condition.value)}
@@ -126,13 +129,13 @@ export default function StorefrontNav() {
                       </Link>
                     </div>
                     <div className="grid grid-cols-2 gap-1">
-                      {SHOP_CATEGORIES.map(({ name, slug, icon: Icon }) => (
+                      {categories.map(({ name, slug, icon }) => (
                         <Link
                           key={slug}
                           href={shopHref(condition.value, slug)}
                           className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                         >
-                          <Icon className="h-4 w-4 text-primary" />
+                          <CategoryIcon icon={icon} className="h-4 w-4 text-primary" />
                           {name}
                         </Link>
                       ))}
@@ -144,7 +147,7 @@ export default function StorefrontNav() {
 
             <span className="mx-2 h-5 w-px bg-border" />
 
-            {SHOP_CATEGORIES.slice(0, 5).map(({ name, slug }) => (
+            {categories.slice(0, 5).map(({ name, slug }) => (
               <Link
                 key={slug}
                 href={shopHref(undefined, slug)}
@@ -175,25 +178,37 @@ export default function StorefrontNav() {
             >
               All products
             </Link>
-            {SHOP_CONDITIONS.map((condition) => (
+            {conditions.map((condition) => (
               <div key={condition.value} className="mt-3 border-t border-border pt-3">
                 <Link
                   href={shopHref(condition.value)}
                   onClick={() => setMenuOpen(false)}
-                  className="flex items-center justify-between py-1.5 text-sm font-semibold text-foreground"
+                  className="flex items-center justify-between gap-3 py-1.5"
                 >
-                  {condition.label}
-                  <span className="text-xs font-medium text-primary">All</span>
+                  <span className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-primary ring-1 ring-border">
+                      <CategoryIcon icon={condition.icon} className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold text-foreground">{condition.label}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{condition.description}</span>
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
+                    <LayoutGrid className="h-3.5 w-3.5" />
+                    All
+                  </span>
                 </Link>
-                <nav className="grid grid-cols-2 gap-x-4">
-                  {SHOP_CATEGORIES.map(({ name, slug }) => (
+                <nav className="mt-2 grid grid-cols-2 gap-1">
+                  {categories.map(({ name, slug, icon }) => (
                     <Link
                       key={slug}
                       href={shopHref(condition.value, slug)}
                       onClick={() => setMenuOpen(false)}
-                      className="py-2 text-sm text-muted-foreground hover:text-foreground"
+                      className="flex min-w-0 items-center gap-2.5 rounded-md px-2 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                     >
-                      {name}
+                      <CategoryIcon icon={icon} className="h-4 w-4 shrink-0 text-primary" />
+                      <span className="truncate">{name}</span>
                     </Link>
                   ))}
                 </nav>
