@@ -1,0 +1,56 @@
+# Runs on every push to main and every pull request.
+# Catches type errors, an invalid Prisma schema and lint problems before they
+# reach the live site. The real production build happens on the host
+# (it needs the database for the sitemap and pre-rendered pages).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A newer push to the same branch cancels the older run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Type check, schema & lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Placeholders only: prisma generate needs the variables to exist but
+      # never connects. No real secrets are used in CI.
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      DIRECT_URL: postgresql://ci:ci@localhost:5432/ci
+      NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Uses the pnpm version from "packageManager" in package.json.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # postinstall runs "prisma generate", so types match the schema.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate Prisma schema
+        run: pnpm exec prisma validate
+
+      - name: Type check
+        run: pnpm exec tsc --noEmit
+
+      # Reported but not blocking yet. Remove continue-on-error once the
+      # existing lint warnings are cleaned up.
+      - name: Lint
+        run: pnpm lint
+        continue-on-error: true

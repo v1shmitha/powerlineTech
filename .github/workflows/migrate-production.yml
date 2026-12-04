@@ -1,0 +1,41 @@
+# Applies pending Prisma migrations to the PRODUCTION database.
+# Manual only: GitHub → Actions → "Migrate production database" → Run workflow.
+# Run it BEFORE (or right after) pushing code that needs a new migration.
+#
+# One-time setup in GitHub → Settings → Environments → New environment "production":
+#   * add secret PROD_DIRECT_URL  (Supabase direct connection string, port 5432)
+#   * optional: "Required reviewers" so a run needs your approval
+name: Migrate production database
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "migrate" to confirm'
+        required: true
+
+jobs:
+  migrate:
+    if: ${{ github.event.inputs.confirm == 'migrate' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    env:
+      DIRECT_URL: ${{ secrets.PROD_DIRECT_URL }}
+      DATABASE_URL: ${{ secrets.PROD_DIRECT_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Show pending migrations
+        run: pnpm exec prisma migrate status || true
+
+      # "deploy" only applies existing migration files. It never resets data
+      # or creates new migrations (unlike "migrate dev").
+      - name: Apply migrations
+        run: pnpm exec prisma migrate deploy

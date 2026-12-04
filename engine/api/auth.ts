@@ -74,6 +74,24 @@ export async function signIn(formData: FormData) {
   redirect(safeNextPath(formData.get("next")) ?? "/account");
 }
 
+/**
+ * Sign-in for the popup login (e.g. when a visitor taps the wishlist heart).
+ * Same checks as signIn, but returns instead of redirecting, so the shopper
+ * stays on the page they were on.
+ */
+export async function signInInline(formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
+  const email = String(formData.get("email") ?? "").trim();
+  const password = String(formData.get("password") ?? "");
+  if (!email || !password) return { ok: false, error: "Please enter your email and password." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+
+  if (error) return { ok: false, error: error.message };
+  if (!data.user) return { ok: false, error: "Sign in failed" };
+  return { ok: true };
+}
+
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();

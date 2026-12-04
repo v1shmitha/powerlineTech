@@ -40,6 +40,23 @@ export async function toggleWishlist(productId: string, currentPath: string) {
   revalidatePath(currentPath)
 }
 
+/** Adds (never removes) — used right after signing in from the wishlist popup. */
+export async function addToWishlist(productId: string, currentPath: string) {
+  const supabase = await createClient()
+  const { data } = await supabase.auth.getUser()
+
+  if (!data.user) return { error: "Not logged in" }
+
+  await prisma.wishlistItem.upsert({
+    where: { customerId_productId: { customerId: data.user.id, productId } },
+    update: {},
+    create: { customerId: data.user.id, productId },
+  })
+
+  revalidatePath(currentPath)
+  return { success: true }
+}
+
 export async function getWishlistIds(): Promise<string[]> {
   const supabase = await createClient()
   const { data } = await supabase.auth.getUser()

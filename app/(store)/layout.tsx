@@ -146,11 +146,11 @@ export default async function StorefrontLayout({
             {/* Brand panel */}
             <div className="flex flex-col items-center text-center lg:col-span-4 lg:items-start lg:text-left">
               {/* Logo only, 5× the header size (160px tall). Shrinks on small screens. */}
-              {/* Phones: logo spans the full footer width. Tablet/desktop unchanged. */}
+              {/* Phones: large logo with side margins. Tablet/desktop unchanged. */}
               <Link
                 href="/"
                 aria-label={`${storeConfig.name} home`}
-                className="block w-full sm:inline-block sm:w-auto"
+                className="block w-full px-10 sm:inline-block sm:w-auto sm:px-0"
               >
                 <Image
                   src="/logo.svg"
