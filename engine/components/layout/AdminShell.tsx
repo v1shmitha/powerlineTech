@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation"
 import Link from "next/link"
+import Image from "next/image"
 import {
   LayoutDashboard,
   Monitor,
@@ -37,7 +38,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       {/* Sidebar */}
       <aside className="fixed inset-y-0 left-0 w-60 border-r bg-card">
         <div className="flex h-14 items-center border-b px-4">
-          <span className="text-sm font-bold tracking-tight">{name}</span>
+          <span className="flex items-center gap-2 text-sm font-bold tracking-tight"><Image src="/logo.svg" alt="" width={41} height={24} unoptimized className="h-6 w-auto" />{name}</span>
         </div>
 
         <nav className="flex flex-col gap-1 p-3">

@@ -101,6 +101,12 @@
   :root {
     --font-display: var(--font-sans);
   }
+  /* Backstop against sideways scrolling on phones. "clip" (unlike "hidden")
+     keeps the sticky header working. */
+  html,
+  body {
+    overflow-x: clip;
+  }
   html {
     @apply font-sans;
     scroll-behavior: smooth;

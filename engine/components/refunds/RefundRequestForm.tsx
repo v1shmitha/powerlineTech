@@ -4,6 +4,8 @@ import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Minus, Plus, Landmark, CreditCard } from "lucide-react"
 import { requestRefund } from "@/engine/api/refunds"
+import { RefundPhotoPicker, type PickedPhoto } from "@/engine/components/refunds/RefundPhotoPicker"
+import { PHOTO_REQUIRED_REASONS, PHOTO_TIPS } from "@/lib/refund-photos"
 
 export type RefundableItem = {
   id: string
@@ -42,6 +44,8 @@ export function RefundRequestForm({
     Object.fromEntries(items.map((i) => [i.id, items.length === 1 ? i.maxQuantity : 0]))
   )
   const [reason, setReason] = useState("")
+  const [photos, setPhotos] = useState<PickedPhoto[]>([])
+  const photosRequired = PHOTO_REQUIRED_REASONS.includes(reason)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -58,6 +62,8 @@ export function RefundRequestForm({
     setError(null)
     for (const i of items) formData.set(`qty_${i.id}`, String(qty[i.id] ?? 0))
     formData.set("orderId", orderId)
+    formData.delete("photos")
+    photos.forEach((p, i) => formData.append("photos", p.file, `photo-${i + 1}.jpg`))
     try {
       const result = await requestRefund(formData)
       if (!result.ok) {
@@ -151,11 +157,15 @@ export function RefundRequestForm({
           }
           className={`${input} mt-3`}
         />
-        {(reason === "DEFECTIVE" || reason === "DAMAGED_IN_DELIVERY" || reason === "WRONG_ITEM") && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            We may email you to ask for photos or a short video of the problem.
-          </p>
-        )}
+        <RefundPhotoPicker
+          photos={photos}
+          onChange={setPhotos}
+          required={photosRequired}
+          tip={
+            PHOTO_TIPS[reason] ??
+            "Photos help us sort out your request faster. They're required if an item is faulty, damaged or not what you ordered."
+          }
+        />
       </section>
 
       {/* 3. How you'll be refunded */}
@@ -196,15 +206,17 @@ export function RefundRequestForm({
           <p className="text-xs text-muted-foreground">Refund amount (shipping not included)</p>
           <p className="font-mono text-xl font-semibold text-foreground">{money(total)}</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Final amount is confirmed after we review your request.
+            {photosRequired && photos.length === 0
+              ? "Add at least one photo to submit."
+              : "Final amount is confirmed after we review your request."}
           </p>
         </div>
         <button
           type="submit"
-          disabled={submitting || total <= 0 || !reason}
+          disabled={submitting || total <= 0 || !reason || (photosRequired && photos.length === 0)}
           className="rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
         >
-          {submitting ? "Sending…" : "Submit request"}
+          {submitting ? (photos.length ? "Uploading photos…" : "Sending…") : "Submit request"}
         </button>
       </div>
 

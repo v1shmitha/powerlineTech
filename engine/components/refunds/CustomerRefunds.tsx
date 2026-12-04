@@ -104,6 +104,8 @@ export function CustomerRefunds({
 
                 <p className="mt-2 text-xs text-muted-foreground">
                   {r.items.map((i) => `${itemNames[i.orderItemId] ?? "Item"} × ${i.quantity}`).join(", ")}
+                  {r.photoPaths.length > 0 &&
+                    ` · ${r.photoPaths.length} photo${r.photoPaths.length === 1 ? "" : "s"} attached`}
                 </p>
 
                 {/* Mini progress */}

@@ -298,6 +298,10 @@ model Refund {
   reference       String?       // PayHere refund no. or bank transfer reference
   adminNote       String?       // shown to the customer (e.g. rejection reason)
   restocked       Boolean       @default(false)
+  // Paths in the private "refund-evidence" storage bucket. Purged 90 days
+  // after the refund closes (app/api/cron/purge-refund-photos).
+  photoPaths      String[]      @default([])
+  photosPurgedAt  DateTime?
   approvedAt      DateTime?
   refundedAt      DateTime?
   createdAt       DateTime      @default(now())

@@ -54,3 +54,5 @@ URLs.txt
 # local-only
 .claude/settings.local.json
 backups/
+
+BUGS.txt

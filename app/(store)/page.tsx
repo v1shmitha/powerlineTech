@@ -265,7 +265,8 @@ export default async function HomePage({
         </div>
       </section>
 
-      {/* Featured Products */}
+      {/* Featured Products (hidden when nothing is marked featured) */}
+      {featuredProducts.length > 0 && (
       <section className="mx-auto max-w-7xl px-6 pt-16">
         <SectionHeader eyebrow="Hand-picked" title="Featured" highlight="products" href="/products" linkLabel="View all" />
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-5">
@@ -313,6 +314,7 @@ export default async function HomePage({
           })}
         </div>
       </section>
+      )}
 
       {/* Collections */}
       {collections.length > 0 && (

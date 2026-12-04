@@ -7,6 +7,13 @@ import { createClient } from "@/engine/lib/supabase/server"
 import { requireAdmin } from "@/lib/admin-auth"
 import { storeConfig } from "@/engine/lib/config"
 import { sendAdminRefundRequestEmail, sendRefundUpdateEmail } from "@/engine/lib/email"
+import { createAdminClient, REFUND_EVIDENCE_BUCKET } from "@/engine/lib/supabase/admin"
+import {
+  ALLOWED_REFUND_PHOTO_TYPES,
+  MAX_REFUND_PHOTOS,
+  MAX_REFUND_PHOTO_BYTES,
+  PHOTO_REQUIRED_REASONS,
+} from "@/lib/refund-photos"
 import {
   REFUND_REASON_LABELS,
   customerRefundEligibility,
@@ -126,9 +133,46 @@ export async function requestRefund(formData: FormData): Promise<Result> {
       }
     }
 
-    const refund = await prisma.refund.create({
+    // ── Evidence photos ──
+    const photos = formData
+      .getAll("photos")
+      .filter((f): f is File => typeof f === "object" && f !== null && "size" in f && (f as File).size > 0)
+    if (PHOTO_REQUIRED_REASONS.includes(reason) && photos.length === 0) {
+      return fail("Please add at least one photo showing the problem.")
+    }
+    if (photos.length > MAX_REFUND_PHOTOS) return fail(`You can attach up to ${MAX_REFUND_PHOTOS} photos.`)
+    for (const p of photos) {
+      if (!ALLOWED_REFUND_PHOTO_TYPES.includes(p.type)) return fail("Photos must be JPG, PNG or WebP images.")
+      if (p.size > MAX_REFUND_PHOTO_BYTES) return fail("One of the photos is too large. Please try a smaller one.")
+    }
+
+    const refundNumber = generateRefundNumber()
+    const uploaded: string[] = []
+    const storage = photos.length > 0 ? createAdminClient().storage.from(REFUND_EVIDENCE_BUCKET) : null
+    const removeUploaded = async () => {
+      if (storage && uploaded.length) await storage.remove(uploaded).catch(() => {})
+    }
+
+    if (storage) {
+      for (const [i, p] of photos.entries()) {
+        const ext = p.type === "image/png" ? "png" : p.type === "image/webp" ? "webp" : "jpg"
+        // Path never contains anything the customer typed.
+        const path = `${order.customerId}/${refundNumber}/${i + 1}-${Date.now()}.${ext}`
+        const { error } = await storage.upload(path, p, { contentType: p.type, upsert: false })
+        if (error) {
+          console.error("Refund photo upload failed:", error)
+          await removeUploaded()
+          return fail("We couldn't upload your photos. Please check your connection and try again.")
+        }
+        uploaded.push(path)
+      }
+    }
+
+    const refund = await prisma.refund
+      .create({
       data: {
-        refundNumber: generateRefundNumber(),
+        refundNumber,
+        photoPaths: uploaded,
         orderId: order.id,
         customerId: order.customerId,
         reason,
@@ -146,6 +190,11 @@ export async function requestRefund(formData: FormData): Promise<Result> {
         items: { create: read.lines },
       },
     })
+      .catch(async (err) => {
+        // Don't leave orphaned photos if the database write fails.
+        await removeUploaded()
+        throw err
+      })
 
     const customerName = `${order.customer.firstName} ${order.customer.lastName}`
     await Promise.all([

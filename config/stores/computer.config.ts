@@ -2,7 +2,7 @@ import { StoreType, type PaymentMethodOption } from "@/config/storeTypeConfig"
 
 export const storeConfig = {
   // TODO: swap "XYZ" for the client's actual trading name before launch.
-  name: "PowerLine Tech Computers",
+  name: "PowerLine Tech",
   storeType: StoreType.ELECTRONICS,
   currency: "LKR",
   locale: "en-LK",

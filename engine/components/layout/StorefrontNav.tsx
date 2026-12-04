@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import Image from "next/image"
 import { usePathname } from "next/navigation"
 import { ShoppingCart, Search, Heart, User, Menu, X, Zap, Flame, ChevronDown, LayoutGrid } from "lucide-react"
 import { shopHref } from "@/lib/shop-menu"
@@ -26,8 +27,8 @@ export default function StorefrontNav({ menu }: { menu: ShopMenu }) {
     <header className="sticky top-0 z-50 bg-background">
       {/* Announcement bar */}
       <div className="border-b border-border bg-card text-muted-foreground">
-        <div className="mx-auto flex h-8 max-w-7xl items-center justify-center gap-2 px-6 text-xs font-medium">
-          <Zap className="h-3.5 w-3.5 text-primary" />
+        <div className="mx-auto flex min-h-8 max-w-7xl items-center justify-center gap-2 px-4 py-1.5 text-center text-xs font-medium sm:px-6">
+          <Zap className="h-3.5 w-3.5 shrink-0 text-primary" />
           <span>Free island-wide delivery on orders above LKR 50,000</span>
           <span className="hidden sm:inline">·</span>
           <Link href="/collections/deals" className="hidden text-foreground underline underline-offset-2 hover:text-primary sm:inline">
@@ -38,12 +39,18 @@ export default function StorefrontNav({ menu }: { menu: ShopMenu }) {
 
       <div className="border-b border-border bg-background">
         {/* Main bar */}
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-6">
-          <Link href="/" className="group flex shrink-0 items-center gap-2.5">
-            <span className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-base font-black text-primary-foreground">
-              {name.charAt(0)}
-            </span>
-            <span className="text-lg font-bold tracking-tight text-foreground">{name}</span>
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:gap-6 sm:px-6">
+          <Link href="/" className="group flex min-w-0 items-center gap-2 sm:gap-2.5">
+            <Image
+              src="/logo.svg"
+              alt=""
+              width={55}
+              height={32}
+              priority
+              unoptimized
+              className="h-7 w-auto shrink-0 transition-transform duration-300 group-hover:scale-105 sm:h-8"
+            />
+            <span className="truncate text-base font-bold tracking-tight text-foreground sm:text-lg">{name}</span>
           </Link>
 
           <form action="/search" className="hidden flex-1 md:flex">
@@ -64,14 +71,15 @@ export default function StorefrontNav({ menu }: { menu: ShopMenu }) {
             </div>
           </form>
 
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
             <Link href="/search" className={`${iconClass} md:hidden`} aria-label="Search">
               <Search className="h-5 w-5" />
             </Link>
-            <Link href="/account" className={iconClass} aria-label="Account">
+            {/* Account + wishlist live in the menu on phones to keep the bar on one line */}
+            <Link href="/account" className={`${iconClass} hidden sm:flex`} aria-label="Account">
               <User className="h-5 w-5" />
             </Link>
-            <Link href="/account/wishlist" className={iconClass} aria-label="Wishlist">
+            <Link href="/account/wishlist" className={`${iconClass} hidden sm:flex`} aria-label="Wishlist">
               <Heart className="h-5 w-5" />
             </Link>
             <Link href="/cart" className={`${iconClass} relative`} aria-label="Cart">
@@ -170,7 +178,24 @@ export default function StorefrontNav({ menu }: { menu: ShopMenu }) {
 
         {/* Mobile menu */}
         {menuOpen && (
-          <div className="animate-fade-up max-h-[75vh] overflow-y-auto border-t border-border px-6 py-4 lg:hidden">
+          <div className="animate-fade-up max-h-[75vh] overflow-y-auto border-t border-border px-4 py-4 sm:px-6 lg:hidden">
+            {/* Shortcuts hidden from the top bar on phones */}
+            <div className="mb-3 grid grid-cols-2 gap-2 sm:hidden">
+              <Link
+                href="/account"
+                onClick={() => setMenuOpen(false)}
+                className="flex items-center justify-center gap-2 rounded-lg border border-border py-2.5 text-sm font-medium text-foreground"
+              >
+                <User className="h-4 w-4" /> Account
+              </Link>
+              <Link
+                href="/account/wishlist"
+                onClick={() => setMenuOpen(false)}
+                className="flex items-center justify-center gap-2 rounded-lg border border-border py-2.5 text-sm font-medium text-foreground"
+              >
+                <Heart className="h-4 w-4" /> Wishlist
+              </Link>
+            </div>
             <Link
               href="/products"
               onClick={() => setMenuOpen(false)}

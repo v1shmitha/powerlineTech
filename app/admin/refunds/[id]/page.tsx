@@ -5,6 +5,11 @@ import { prisma } from "@/engine/lib/prisma"
 import { formatVariantSummary } from "@/lib/variants"
 import { REFUND_REASON_LABELS, REFUND_STATUS_LABELS, maxRefundable } from "@/lib/refunds"
 import { AdminRefundActions } from "@/engine/components/refunds/AdminRefundActions"
+import { createAdminClient, REFUND_EVIDENCE_BUCKET } from "@/engine/lib/supabase/admin"
+import { REFUND_PHOTO_RETENTION_DAYS } from "@/lib/refund-photos"
+
+// Signed links are generated per request; never cache this page.
+export const dynamic = "force-dynamic"
 
 function money(n: unknown) {
   return new Intl.NumberFormat("en-LK", { style: "currency", currency: "LKR", minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(n))
@@ -32,6 +37,16 @@ export default async function AdminRefundDetailPage({ params }: { params: Promis
   if (!refund) notFound()
 
   const { order } = refund
+
+  // Private bucket → short-lived signed links (1 hour), admin-only page.
+  let photoUrls: string[] = []
+  if (refund.photoPaths.length > 0) {
+    const { data, error } = await createAdminClient()
+      .storage.from(REFUND_EVIDENCE_BUCKET)
+      .createSignedUrls(refund.photoPaths, 60 * 60)
+    if (error) console.error("Could not sign refund photo URLs:", error)
+    photoUrls = (data ?? []).map((d) => d.signedUrl).filter((u): u is string => !!u)
+  }
   const left = maxRefundable(order)
   const history = [
     { label: "Requested", at: refund.createdAt },
@@ -106,6 +121,43 @@ export default async function AdminRefundDetailPage({ params }: { params: Promis
                 <p className="mb-1 mt-4 text-xs font-semibold uppercase text-muted-foreground">Our note to the customer</p>
                 <p className="whitespace-pre-wrap text-foreground">{refund.adminNote}</p>
               </>
+            )}
+          </div>
+
+          {/* Evidence photos */}
+          <div className="rounded-lg border border-border bg-card p-5 text-sm">
+            <p className="mb-3 text-xs font-semibold uppercase text-muted-foreground">
+              Photos ({refund.photoPaths.length})
+            </p>
+            {photoUrls.length > 0 ? (
+              <>
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                  {photoUrls.map((url, i) => (
+                    <a
+                      key={url}
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block aspect-square overflow-hidden rounded-md border border-border bg-muted hover:border-primary"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element -- private signed URL */}
+                      <img src={url} alt={`Evidence photo ${i + 1}`} className="h-full w-full object-cover" />
+                    </a>
+                  ))}
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Click a photo to open it full size. Links expire after an hour; reload the page for fresh ones.
+                  Photos are deleted {REFUND_PHOTO_RETENTION_DAYS} days after this refund closes.
+                </p>
+              </>
+            ) : refund.photosPurgedAt ? (
+              <p className="text-muted-foreground">
+                Photos were deleted on {when(refund.photosPurgedAt)} ({REFUND_PHOTO_RETENTION_DAYS}-day retention).
+              </p>
+            ) : refund.photoPaths.length > 0 ? (
+              <p className="text-red-400">Photos couldn&apos;t be loaded. Check the storage bucket setup.</p>
+            ) : (
+              <p className="text-muted-foreground">No photos attached.</p>
             )}
           </div>
 

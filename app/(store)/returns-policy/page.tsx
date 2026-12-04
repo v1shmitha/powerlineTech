@@ -38,7 +38,11 @@ export default function ReturnsPolicyPage() {
           . Once it&apos;s delivered, you&apos;ll see a <strong>Request a refund</strong> button.
         </li>
         <li>Choose the items (you can return part of an order), tell us what&apos;s wrong, and submit.</li>
-        <li>We review every request and usually reply within 2 business days. We may ask for photos or a short video of the problem.</li>
+        <li>
+          For a faulty, damaged or wrong item, add at least one photo of the problem (up to 5). Photos
+          are only seen by our team and are deleted 90 days after your refund is closed.
+        </li>
+        <li>We review every request and usually reply within 2 business days.</li>
         <li>You can follow the status of your request on the order page: Requested, Approved, then Refunded.</li>
       </ul>
 
